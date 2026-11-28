@@ -1,29 +1,29 @@
-# movhex
+# MovHex
 
-Pathfinding engine in C (gnu11) for dynamic hexagonal grids. 
-
-Built for strict CPU and memory constraints. Scored full marks for performance and memory efficiency - Algorithms and Data Structures 2024/2025 @ PoliMi.
+Pathfinding engine in C (`gnu11`) for dynamic hexagonal grids, built under strict CPU and memory constraints.  
+Scored full marks (`30L/30`) for runtime and memory efficiency — *Algorithms and Principles of Computer Science* (2024/2025), Politecnico di Milano.
 
 ### Problem Overview
 
-- Offset-coordinate hex grid (R x C) with 6-way adjacency
-- Cell exit costs (0 = blocked, 1-100)
-- Up to 5 directional air routes (teleports) per cell
+- Offset-coordinate hexagonal grid ($R \times C$) with 6-way adjacency
+- Per-cell exit costs (`0` = impassable, `1–100` = traversal cost)
+- Up to 5 unidirectional air routes per cell
 - Dynamic operations: `init`, `change_cost` (radial decay), `toggle_air_route`, `travel_cost`
-- Full spec: [`docs/specifications.pdf`](docs/specifications.pdf)
+- Full specification: [`docs/specifications.pdf`](docs/specifications.pdf)
 
 ### Implementation
 
-No external dependencies.
+Standard library only — no external dependencies.
 
-- **Hot loop:** No malloc/free during pathfinding. Neighbors are written to a static array.
-- **Priority queue:** Custom binary min-heap, O(log V). Lazy deletion (skips visited nodes on pop).
-- **Hex distance:** Uses offset coords with `y & 1`. No conversion to cube. Returns O(1) when the map is unmodified, otherwise runs Dijkstra.
-- **Route cache:** Hash table (open addressing + quadratic probing) for `travel_cost`. Same query = O(1).
-- **Air routes:** Per-cell linked lists. Checked together with physical neighbors.
+- **Zero-allocation hot loop:** No `malloc`/`free` during pathfinding; neighbors are written into a static buffer.
+- **Priority queue:** Custom binary min-heap ($O(\log V)$) with lazy deletion (skips already-settled nodes on pop).
+- **Hex adjacency & fast path:** Computes 6-way neighbors directly in offset coordinates via `y & 1` (no cube conversion). Returns analytical distance in $O(1)$ on unmodified grids, falling back to Dijkstra otherwise.
+- **Route cache:** Open-addressing hash table with quadratic probing for `travel_cost` queries ($O(1)$ on cache hit, invalidated on map updates).
+- **Air routes:** Per-cell linked lists to minimize memory overhead on sparse grids, traversed alongside physical neighbors.
 
 ### Build & Run
-```
+
+```bash
 make movhex
 ./movhex < test/input.txt
 # CFLAGS = -Wall -Werror -std=gnu11 -O2 -ggdb -lm
@@ -31,27 +31,30 @@ make movhex
 
 ### Testing
 
-Deterministic tests:
+```bash
+for f in test/*.txt; do
+  ./movhex < "$f" | diff - "$f.result" && echo "PASS $f"
+done
 ```
-for f in test/*.txt; do ./movhex < "$f" | diff - "$f.result" && echo "PASS $f"; done
-```
+
 ### Profiling
 
-Memory safety:
-```
+**Memory safety (Memcheck):**
+```bash
 valgrind --leak-check=full --track-origins=yes ./movhex < test/large.txt
 ```
 
-CPU / Call Graph:
-```
+**CPU & call graph (Callgrind / KCachegrind):**
+```bash
 valgrind --tool=callgrind --callgrind-out-file=/tmp/callgrind.out ./movhex < test/large.txt
 kcachegrind /tmp/callgrind.out
 ```
 
-Cache misses:
-```
+**Cache behavior (Cachegrind):**
+```bash
 valgrind --tool=cachegrind --cachegrind-out-file=/tmp/cachegrind.out ./movhex < test/large.txt
 ```
 
 ### Tech Stack
-C (gnu11), Make, Valgrind, GDB
+
+C (`gnu11`), GNU Make, GDB, Valgrind, KCachegrind
